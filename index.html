@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Expense Manager</title>
+
+<style>
+/* ✅ Modern UI Style Upgrade Coming */
+*{box-sizing:border-box;font-family:system-ui}
+body{margin:0;background:#f0f2f5;}
+header{background:#4a63e7;color:#fff;padding:15px;text-align:center;font-size:22px;font-weight:600}
+.container{padding:15px;max-width:650px;margin:auto}
+.card{background:#fff;padding:15px;margin-bottom:15px;border-radius:10px;box-shadow:0 3px 7px rgba(0,0,0,.08)}
+input,select,button{
+ width:100%;padding:10px;margin-top:8px;border-radius:8px;border:1px solid #bbb;font-size:15px
+}
+button{background:#4a63e7;color:#fff;font-weight:600;border:none;cursor:pointer}
+button:hover{background:#344fce}
+.bank-tag{
+display:flex;justify-content:space-between;align-items:center;
+background:#4a63e7;color:#fff;padding:10px;border-radius:8px;margin-bottom:6px;font-size:15px
+}
+.tag-actions button{
+background:#fff;color:#4a63e7;font-size:12px;padding:5px 8px;border-radius:5px;border:none;margin-left:5px;cursor:pointer
+}
+.tag-actions button:hover{background:#ddd}
+.txn-row{
+background:#ededed;margin-bottom:6px;padding:8px;border-radius:8px;
+display:flex;justify-content:space-between;align-items:center
+}
+.txn-info{font-size:14px}
+.income{color:green;font-weight:bold}
+.expense{color:#d60000;font-weight:bold}
+.txn-actions button{
+background:#4a63e7;color:#fff;font-size:11px;padding:5px 7px;border-radius:5px;margin-left:5px;border:none
+}
+.txn-actions button:hover{background:#344fce}
+</style>
+</head>
+<body>
+
+<header>💰 Smart Expense Manager</header>
+<div class="container">
+
+<div class="card">
+<h3>Add Bank</h3>
+<input id="bankName" placeholder="Bank Name">
+<button onclick="addBank()">Add Bank</button>
+<div id="banks"></div>
+</div>
+
+<div class="card">
+<h3>Add Transaction</h3>
+<select id="bankSelect"></select>
+<select id="type">
+<option value="income">Income</option>
+<option value="expense">Expense</option>
+</select>
+<input id="desc" placeholder="Description">
+<input id="date" type="date" placeholder="Date">
+<input id="amt" type="number" placeholder="Amount">
+<button onclick="addTxn()">Save Transaction</button>
+</div>
+
+<div class="card">
+<h3>Transactions</h3>
+<div id="txnList"></div>
+</div>
+
+</div>
+
+<script>
+const KEY="smart_finance_v2";
+let state={banks:[],txns:[]};
+function save(){localStorage.setItem(KEY,JSON.stringify(state))}
+function load(){const d=localStorage.getItem(KEY);if(d) state=JSON.parse(d)}
+load();
+
+function renderBanks(){
+ let wrap=document.getElementById("banks");
+ let sel=document.getElementById("bankSelect");
+ wrap.innerHTML=""; sel.innerHTML="";
+ state.banks.forEach(b=>{
+   let bal=balance(b.id);
+   let count=state.txns.filter(t=>t.bankId===b.id).length;
+   wrap.innerHTML+=`
+   <div class="bank-tag">
+     <span>${b.name} — ₹${bal} (${count})</span>
+     <div class="tag-actions">
+        <button onclick="editBank(${b.id})">Edit</button>
+        <button onclick="delBank(${b.id})">Delete</button>
+     </div>
+   </div>`;
+   sel.innerHTML+=`<option value="${b.id}">${b.name}</option>`;
+ });
+}
+
+function addBank(){let name=document.getElementById("bankName").value;if(!name)return alert("Enter bank name");state.banks.push({id:Date.now(),name});save();renderBanks();document.getElementById("bankName").value=""}
+function editBank(id){let b=state.banks.find(x=>x.id===id);let nm=prompt("Edit bank name:",b.name);if(nm){b.name=nm;save();renderBanks()}}
+function delBank(id){if(!confirm("Delete bank?"))return;state.banks=state.banks.filter(b=>b.id!==id);state.txns=state.txns.filter(t=>t.bankId!==id);save();renderBanks();renderTxns()}
+
+function addTxn(){
+ let bank=document.getElementById("bankSelect").value;
+ let type=document.getElementById("type").value;
+ let desc=document.getElementById("desc").value;
+ let amt=document.getElementById("amt").value;
+ let date=document.getElementById("date").value || new Date().toISOString().split('T')[0];
+ if(!bank||!amt)return alert("Enter all fields");
+ state.txns.push({id:Date.now(),bankId:bank,type,desc,date,amount:Number(amt)});
+ save();renderBanks();renderTxns();
+ document.getElementById("desc").value="";
+ document.getElementById("amt").value="";
+ document.getElementById("date").value="";
+}
+function editTxn(id){let t=state.txns.find(x=>x.id===id);let d=prompt("Edit description:",t.desc);let a=prompt("Edit amount:",t.amount);if(d&&a){t.desc=d;t.amount=Number(a);save();renderBanks();renderTxns()}}
+function delTxn(id){if(!confirm("Delete entry?"))return;state.txns=state.txns.filter(t=>t.id!==id);save();renderBanks();renderTxns()}
+
+function renderTxns(){let list=document.getElementById("txnList");list.innerHTML="";state.txns.slice().reverse().forEach(t=>{list.innerHTML+=`<div class="txn-row"><div class="txn-info"><strong>${t.desc}</strong><br><small>${t.date}</small><br><span class="${t.type}">${t.type.toUpperCase()} ₹${t.amount}</span></div><div class="txn-actions"><button onclick="editTxn(${t.id})">Edit</button><button onclick="delTxn(${t.id})">Delete</button></div></div>`})}
+
+function balance(id){let inc=state.txns.filter(t=>t.bankId==id&&t.type==="income").reduce((s,t)=>s+t.amount,0);let exp=state.txns.filter(t=>t.bankId==id&&t.type==="expense").reduce((s,t)=>s+t.amount,0);return inc-exp}
+renderBanks(); renderTxns();
+</script>
+</body>
+</html>
